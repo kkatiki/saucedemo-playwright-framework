@@ -1,0 +1,28 @@
+{
+  "name": "saucedemo-playwright-framework",
+  "version": "1.0.0",
+  "description": "End-to-end Playwright test automation framework for SauceDemo using POM, custom fixtures, and GitHub Actions CI.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "playwright",
+    "test-automation",
+    "e2e-testing",
+    "page-object-model"
+  ],
+  "author": "Kavi Katiki",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "dotenv": "^18.0.10",
+    "eslint": "^10.16.0",
+    "eslint-plugin-playwright": "^2.12.2"
+  }
+}
