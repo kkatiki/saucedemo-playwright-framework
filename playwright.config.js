@@ -57,16 +57,34 @@ export default defineConfig({
         storageState: AUTH_FILE,
       },
       dependencies: ['setup'],
+      testMatch: ['**/e2e/**/*.spec.js', '**/network/**/*.spec.js'],
       testIgnore: /tests\/auth\/.*/, // Skip unauthenticated login/MFA tests
     },
 
-    // 3. Unauthenticated tests (tests/auth/login.spec.js & mfa.example.spec.js)
+    // 3. API request & response checks
+    {
+      name: 'api',
+      testMatch: '**/api/**/*.spec.js',
+    },
+
+    // 4. Unauthenticated tests (tests/auth/login.spec.js & mfa.example.spec.js)
     {
       name: 'unauthenticated',
       use: {
         ...devices['Desktop Chrome'],
       },
       testMatch: /tests\/auth\/.*\.spec\.js/,
+    },
+
+    // 5. Accessibility testing for WCAG 2.1 AA accessibility scan using @axe-core/playwright
+    {
+      name: 'accessibility',
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: AUTH_FILE,
+      },
+      dependencies: ['setup'],
+      testMatch: '**/accessibility/**/*.spec.js',
     },
   ],
 });
