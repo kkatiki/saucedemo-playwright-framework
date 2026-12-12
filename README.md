@@ -1,117 +1,147 @@
-# SauceDemo Playwright Test Automation Framework
+# SauceDemo Playwright E2E Automation Framework
 
-[![Playwright Tests](https://github.com)](https://github.com)
+[![Playwright Tests](https://github.com)](https://github.com/kkatiki/saucedemo-playwright-framework)
 
-An end-to-end UI and network test automation framework built with **Playwright** and **JavaScript (ES Modules)** for [SauceDemo](https://saucedemo.com). Designed with scalable architecture patterns, reusable authentication state, custom fixtures, and automated CI execution via GitHub Actions.
+A production-grade, enterprise-patterned **Playwright (JavaScript ESM)** test automation framework targeting [SauceDemo](https://saucedemo.com). Designed to demonstrate scalable test architecture, clean separation of concerns, deterministic state management, API & network interception, MFA/TOTP handling, WCAG 2.1 AA accessibility scanning, and CI/CD integration.
 
 ---
 
-## Key Architecture & Features
+## Architecture Overview
 
-- **Page Object Model (`src/pages/`):** Encapsulates UI locators (`data-test` attributes & accessible roles) and atomic page actions (`BasePage`, `LoginPage`, `InventoryPage`, `CartPage`, `CheckoutPage`).
-- **Business Flow Layer (`src/flows/`):** Abstracts multi-step user journeys (such as full checkout flows) into clean, reusable workflows (`ShoppingFlow`).
-- **Custom Fixtures & State Isolation (`src/fixtures/baseTest.js`):** Injects Page Objects and flows directly into tests, including a `cleanCartPage` setup/teardown fixture that resets `localStorage` (`cart-contents`) between runs to prevent state leakage.
-- **Reusable Authentication (`tests/setup/auth.setup.js`):** Logs in once during the `setup` project and saves browser `storageState` (`playwright/.auth/user.json`) for authenticated test projects, while keeping an `unauthenticated` project for login and access-control tests.
-- **Multi-Project & Mobile Coverage (`playwright.config.js`):** Executes across `setup`, `unauthenticated`, Desktop `chromium`, and `mobile-chrome` (Pixel 7 emulation).
-- **Network Interception (`tests/network/networkIntercept.spec.js`):** Validates application behavior under mocked or intercepted network conditions.
-- **Static Analysis & JSDoc Type Checking:** Configured with `eslint-plugin-playwright` (`eslint.config.js`) and `jsconfig.json` (`checkJs: true`, `NodeNext`) for editor-level type safety without a TypeScript build step.
-- **CI/CD Pipeline (`.github/workflows/playwright.yml`):** Automatically runs ESLint and Playwright tests on pushes and pull requests to `main`, uploading HTML test reports as build artifacts.
+The framework enforces a strict four-layer separation of concerns so test specs read like business requirements rather than brittle DOM scripts:
+
+```mermaid
+flowchart TD
+    Config[playwright.config.js<br/>Projects: setup, api, unauthenticated, chromium, mobile-chrome, accessibility] --> Setup[tests/setup/auth.setup.js<br/>Generates storageState]
+    Config --> Fixtures[src/fixtures/baseTest.js<br/>Custom test.extend + cleanCartPage lifecycle]
+    Fixtures --> Flows[src/flows/ShoppingFlow.js<br/>Multi-page Business Journeys]
+    Fixtures --> Pages[src/pages/*.js<br/>Single-Page POMs extending BasePage]
+    Flows --> Pages
+    Pages --> Specs[tests/**/*.spec.js<br/>E2E, Auth, MFA, Network, API, A11y]
+    Utils[src/utils/totpHelper.js<br/>RFC 6238 TOTP Generator] --> Specs
+    Data[test-data/products.json<br/>Externalized Test Data] --> Specs
+```
+
+---
+
+## Key Engineering Highlights
+
+- **Authentication State Reuse (`storageState`):** Logs in once during the `setup` project (`tests/setup/auth.setup.js`) and injects cached session state (`playwright/.auth/user.json`) into authenticated suites, eliminating redundant UI logins.
+- **Deterministic Cart Isolation:** Custom fixture lifecycle (`cleanCartPage` in `src/fixtures/baseTest.js`) clears `localStorage.removeItem('cart-contents')` before/after tests so tests remain independent even against SauceDemo's shared demo backend.
+- **Zero-Dependency RFC 6238 TOTP / MFA:** Implements time-based one-time password generation using Node's native `node:crypto` (`src/utils/totpHelper.js`), paired with a simulated MFA challenge spec (`tests/auth/mfa.example.spec.js`).
+- **Full Network Control (`page.route`):** Demonstrates asset/CDN outage simulation (`route.abort()`), passive telemetry spying (`route.continue()`), and synthetic JSON API mocking (`route.fulfill()`) in `tests/network/networkIntercept.spec.js`.
+- **API & Contract Verification:** Uses Playwright's `APIRequestContext` (`request` fixture) to validate web availability, security headers, and REST `GET`/`POST` JSON schemas (`tests/api/apiHealth.spec.js`).
+- **Automated Accessibility Compliance:** Scans for critical and serious WCAG 2.1 AA violations using `@axe-core/playwright` (`tests/accessibility/a11y.spec.js`).
+- **Static Type Safety & Linting without TypeScript Overhead:** Configured with `jsconfig.json` (`checkJs: true`, `NodeNext`) for full IDE autocomplete/type checking and `eslint-plugin-playwright` (`npm run lint`) to catch anti-patterns like missing `await` or raw CSS selectors.
+- **Multi-Viewport & CI/CD Ready:** Runs across Desktop Chrome and Mobile Chrome (Pixel 7) locally and in GitHub Actions (`.github/workflows/playwright.yml`), uploading interactive HTML reports on every run.
 
 ---
 
 ## Project Structure
 
 ```text
-├── .github/workflows/
-│   └── playwright.yml          # GitHub Actions CI pipeline
+saucedemo-playwright-portfolio/
+├── .github/
+│   └── workflows/
+│       └── playwright.yml           # CI/CD pipeline for GitHub Actions
+├── playwright/
+│   └── .auth/                       # Git-ignored folder for saved session cookies/state
+│       └── user.json                # Auto-generated by auth.setup.js
 ├── src/
 │   ├── fixtures/
-│   │   └── baseTest.js         # Custom Playwright fixtures & cart reset lifecycle
+│   │   └── baseTest.js              # Custom test.extend (injects Pages, Flows, & cleanCart)
 │   ├── flows/
-│   │   └── ShoppingFlow.js     # Multi-step business workflows
-│   └── pages/
-│       ├── BasePage.js         # Shared navigation & URL helpers
-│       ├── LoginPage.js        # Login page locators & actions
-│       ├── InventoryPage.js    # Product catalog, sorting & cart badge actions
-│       ├── CartPage.js         # Cart verification & item removal
-│       └── CheckoutPage.js     # Checkout information, overview & completion
+│   │   └── ShoppingFlow.js          # Business Workflows (multi-page user journeys)
+│   ├── pages/
+│   │   ├── BasePage.js              # Parent class holding JSDoc @param {Page} & shared helpers
+│   │   ├── LoginPage.js             # Login screen interactions & error assertions
+│   │   ├── InventoryPage.js         # Catalog sorting, filtering, & cart actions
+│   │   ├── CartPage.js              # Cart item verification & checkout navigation
+│   │   └── CheckoutPage.js          # Shipping form, subtotal validation, & order completion
+│   └── utils/
+│       └── totpHelper.js            # RFC 6238 TOTP MFA code generator (node:crypto)
 ├── test-data/
-│   └── products.json           # Externalized test data
+│   └── products.json                # Externalized product names, prices, & test users
 ├── tests/
-│   ├── auth/
-│   │   └── login.spec.js       # Locked-out user, invalid login & route guard tests
+│   ├── setup/
+│   │   └── auth.setup.js            # Logs in ONCE and saves storageState
+│   ├── api/
+│   │   └── apiHealth.spec.js        # API health & REST contract checks (APIRequestContext)
+│   ├── accessibility/
+│   │   └── a11y.spec.js             # WCAG 2.1 AA compliance scan (@axe-core/playwright)
 │   ├── e2e/
-│   │   ├── checkout.spec.js    # End-to-end purchase, subtotal & form validation tests
-│   │   └── inventory.spec.js   # Price/alphabetical sorting & cart management tests
+│   │   ├── inventory.spec.js        # Product sorting & cart management (authenticated)
+│   │   └── checkout.spec.js         # End-to-end purchase, subtotal math, & validation
 │   ├── network/
-│   │   └── networkIntercept.spec.js # Request/response interception tests
-│   └── setup/
-│       └── auth.setup.js       # Authentication setup generating storageState
-├── .env.example                # Environment variable template
-├── eslint.config.js            # ESLint + eslint-plugin-playwright rules
-├── jsconfig.json               # JSDoc type-checking configuration
-├── package.json                # Dependencies and npm scripts
-└── playwright.config.js        # Playwright projects, reporters & runner settings
+│   │   └── networkIntercept.spec.js # Demonstrates page.route() abort, continue, & fulfill
+│   └── auth/
+│       ├── login.spec.js            # Unauthenticated & locked_out_user access control
+│       └── mfa.example.spec.js      # Showcases RFC 6238 TOTP MFA testing pattern
+├── .env                             # Local secrets (Git-ignored!)
+├── .env.example                     # Safe environment template committed to Git
+├── .gitignore                       # Ignores .env, playwright/.auth/, node_modules/, reports
+├── eslint.config.js                 # ESLint flat config with eslint-plugin-playwright
+├── jsconfig.json                    # Enables VS Code autocomplete & checkJs validation
+├── package.json                     # Dependencies & scripts ("type": "module")
+├── playwright.config.js             # Connects setup, API, a11y, mobile-chrome, & storageState
+└── README.md                        # Architecture diagram & setup guide
 ```
 
 ---
 
 ## Getting Started
 
-### Prerequisites
+### 1. Prerequisites
 
-- **Node.js** v20 or higher
-- **npm**
+- **Node.js** v20+ LTS
 
-### Installation
+### 2. Installation
 
-1. **Clone the repository:**
+```bash
+git clone https://github.com
+cd saucedemo-playwright-framework
+cd saucedemo-playwright-portfolio
+npm ci
+npx playwright install --with-deps chromium
+```
 
-   ```bash
-   git clone https://github.com
-   cd saucedemo-playwright-framework
-   ```
+### 3. Environment Configuration
 
-2. **Install dependencies and Playwright browsers:**
+Copy `.env.example` to `.env` and populate the credentials:
 
-   ```bash
-   npm install
-   npx playwright install chromium
-   ```
+```bash
+cp .env.example .env
+```
 
-3. **Configure environment variables:**
-   ```bash
-   cp .env.example .env
-   ```
-   Update `.env` with your values if needed:
-   ```env
-   BASE_URL=https://saucedemo.com
-   SAUCE_USERNAME=standard_user
-   SAUCE_PASSWORD=secret_sauce
-   ```
+```env
+BASE_URL=https://saucedemo.com
+STANDARD_USER=standard_user
+LOCKED_OUT_USER=locked_out_user
+SAUCE_PASSWORD=secret_sauce
+```
 
 ---
 
-## Running Tests & Linter
+## Running Tests & Linting
 
-| Command                        | Description                                                          |
-| :----------------------------- | :------------------------------------------------------------------- |
-| `npx playwright test`          | Run the entire test suite (setup, unauthenticated, desktop & mobile) |
-| `npx playwright test --ui`     | Open Playwright Interactive UI Mode                                  |
-| `npx playwright test --headed` | Run tests in headed browser mode                                     |
-| `npx playwright show-report`   | Open the last generated HTML test report                             |
-| `npm run lint`                 | Run ESLint with `eslint-plugin-playwright` checks                    |
+| Command                                       | Description                                                   |
+| :-------------------------------------------- | :------------------------------------------------------------ |
+| `npx playwright test`                         | Run the full test suite across all configured projects        |
+| `npx playwright test --ui`                    | Open Playwright Interactive UI Mode for time-travel debugging |
+| `npx playwright test --project=chromium`      | Run E2E and network tests on Desktop Chrome only              |
+| `npx playwright test --project=mobile-chrome` | Run tests emulated on Mobile Chrome (Pixel 7)                 |
+| `npx playwright test --project=api`           | Run API health and REST contract checks                       |
+| `npx playwright test --project=accessibility` | Run WCAG 2.1 AA accessibility compliance scans                |
+| `npx playwright show-report`                  | Open the last generated HTML test report                      |
+| `npm run lint`                                | Run ESLint with `eslint-plugin-playwright` rules              |
 
 ---
 
-## CI/CD Setup (GitHub Actions)
+## CI/CD Pipeline (GitHub Actions)
 
-The workflow in `.github/workflows/playwright.yml` targets the `SauceDemo` GitHub Environment. To run it on a fork:
+Every push and pull request to `main` triggers `.github/workflows/playwright.yml`, which:
 
-1. Navigate to **Settings → Environments → SauceDemo** (or create the `SauceDemo` environment).
-2. Add **Environment Variables**:
-   - `BASE_URL` = `https://saucedemo.com`
-   - `SAUCE_USERNAME` = `standard_user`
-3. Add **Environment Secrets**:
-   - `SAUCE_PASSWORD` = `secret_sauce`
-   - `MFA_TOTP_SECRET` = _(optional)_
+1. Installs dependencies via `npm ci` and caches Playwright browsers.
+2. Runs `npm run lint` to enforce code quality and Playwright best practices.
+3. Injects credentials securely from the `SauceDemo` GitHub Environment secrets/variables.
+4. Executes the full Playwright suite and uploads the HTML report as a downloadable build artifact.
