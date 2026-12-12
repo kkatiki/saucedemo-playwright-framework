@@ -98,9 +98,8 @@ saucedemo-playwright-portfolio/
 ### 2. Installation
 
 ```bash
-git clone https://github.com
+git clone https://github.com/kkatiki/saucedemo-playwright-framework.git
 cd saucedemo-playwright-framework
-cd saucedemo-playwright-portfolio
 npm ci
 npx playwright install --with-deps chromium
 ```
