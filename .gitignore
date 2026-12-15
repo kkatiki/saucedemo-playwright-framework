@@ -11,6 +11,7 @@ playwright-report/
 test-results/
 blob-report/
 playwright/.cache/
+all-blob-reports/
 
 # Saved authentication state (contains session tokens/cookies)
 playwright/.auth/

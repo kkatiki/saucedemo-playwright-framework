@@ -86,5 +86,16 @@ export default defineConfig({
       dependencies: ['setup'],
       testMatch: '**/accessibility/**/*.spec.js',
     },
+    
+    //. 6. Performance testing 
+    {
+      name: 'performance',
+      testMatch: /tests\/performance\/.*\.spec\.js/,
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: 'playwright/.auth/user.json',
+      },
+      dependencies: ['setup'],
+    },
   ],
 });
