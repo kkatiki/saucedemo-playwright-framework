@@ -71,4 +71,59 @@ test.describe('Network Interception & Resilience', () => {
     expect(responseData.status).toBe(200);
     expect(responseData.body).toEqual(mockPromotion);
   });
+  
+  test.describe('Offline & Flaky Wi-Fi Resilience', () => {
+  test('preserves cart state across sudden Wi-Fi disconnect and reconnect', async ({
+    context,
+    page,
+    cleanCartPage,
+  }) => {
+    await cleanCartPage.addItemByName('Sauce Labs Backpack');
+    await expect(cleanCartPage.cartBadge).toHaveText('1');
+
+    // 1. Simulate sudden Wi-Fi drop
+    await context.setOffline(true);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+
+    // Client-side SPA interactions and localStorage state remain intact offline
+    await cleanCartPage.addItemByName('Sauce Labs Bike Light');
+    await expect(cleanCartPage.cartBadge).toHaveText('2');
+
+    // 2. Restore Wi-Fi connection and verify navigation recovers cleanly
+    await context.setOffline(false);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+
+    await cleanCartPage.goToCart();
+    await expect(page).toHaveURL(/.*cart\.html/);
+  });
+
+  test('completes catalog navigation under throttled Slow 3G Wi-Fi conditions', async ({
+    context,
+    page,
+    cleanCartPage,
+  }) => {
+    const cdpSession = await context.newCDPSession(page);
+
+    // Emulate degraded Wi-Fi / Slow 3G (400ms latency, ~400 kbps down / up)
+    await cdpSession.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 400,
+      downloadThroughput: (50 * 1024) / 8,
+      uploadThroughput: (50 * 1024) / 8,
+    });
+
+    await cleanCartPage.sortBy('hilo');
+    const prices = await cleanCartPage.getAllItemPrices();
+    expect(prices[0]).toBeGreaterThanOrEqual(prices[prices.length - 1]);
+
+    // Restore normal network conditions
+    await cdpSession.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+  });
+});
+
 });
